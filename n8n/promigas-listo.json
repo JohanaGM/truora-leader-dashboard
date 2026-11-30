@@ -1,0 +1,52 @@
+{
+  "name": "Promigas - revisión de data lista",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "promigas-listo",
+        "responseMode": "lastNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "7b1f4c52-9d1e-4a53-8c0e-2a6f5b1d9e01",
+      "name": "Recibe aviso del dashboard",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "promigas-listo"
+    },
+    {
+      "parameters": {
+        "chatId": "PON_AQUI_EL_ID_DEL_GRUPO",
+        "text": "={{ $json.body.mensaje }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "7b1f4c52-9d1e-4a53-8c0e-2a6f5b1d9e02",
+      "name": "Enviar al grupo",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [260, 0]
+    }
+  ],
+  "connections": {
+    "Recibe aviso del dashboard": {
+      "main": [
+        [
+          {
+            "node": "Enviar al grupo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -11,6 +11,12 @@
     </button>
   </div>
 
+  @if (scheduleError()) {
+    <div class="schedule-alert" role="alert">{{ scheduleError() }}</div>
+  }
+
+  <app-promigas-card />
+
   <!-- ===== CALENDARIO MENSUAL ===== -->
   <div class="section">
     <div class="calendar-wrapper">
@@ -22,6 +28,7 @@
       <div class="cal-legend">
         <span class="legend-item"><span class="legend-dot legend-truface"></span>Truface</span>
         <span class="legend-item"><span class="legend-dot legend-tips"></span>Generar tips</span>
+        <span class="legend-item"><span class="legend-dot" style="background: #0d9488"></span>ACC ID</span>
         <span class="legend-item"><span class="legend-dot legend-high"></span>Alta</span>
         <span class="legend-item"><span class="legend-dot legend-medium"></span>Media</span>
         <span class="legend-item"><span class="legend-dot legend-low"></span>Baja</span>
@@ -211,7 +218,7 @@
                   (change)="patchForm({title: $any($event.target).value})"
                   class="form-input form-select">
             <option value="" disabled [selected]="!formData().title">Selecciona el tipo de evento</option>
-            <option value="Descarga y asignacion de acc id">Descarga y asignacion de acc id</option>
+            <option value="Descarga y asignacion de acc id">Descarga y asignación de ACC ID</option>
             <option value="Seguimiento tickets cx">Seguimiento tickets cx</option>
             <option value="Revision calidad Face">Revision calidad Face</option>
             <option value="Revision calidad documento">Revision calidad documento</option>

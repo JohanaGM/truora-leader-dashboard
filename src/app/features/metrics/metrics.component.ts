@@ -2,6 +2,7 @@ import { Component, ElementRef, OnInit, ViewChild, AfterViewInit, computed, inje
 import { CommonModule } from '@angular/common';
 import { TelegramLog, TelegramLogOrigin } from '../../core/models/telegram-log.model';
 import { TelegramHistoryService } from '../../core/services/telegram-history.service';
+import { analystLabel, handleFromName } from '../../core/constants/analysts';
 
 const HOUR_PX = 56;          // alto de cada hora en la cuadrícula
 const EVENT_MIN = 30;        // duración visual de cada envío (min)
@@ -45,10 +46,11 @@ export class MetricsComponent implements OnInit, AfterViewInit {
   readonly selectedOrigin = signal<'all' | TelegramLogOrigin>('all');
   readonly selected = signal<TelegramLog | null>(null);
 
+  /** Una sola entrada por persona, aunque su nombre o correo varíe entre envíos. */
   readonly users = computed(() => {
     const m = new Map<string, string>();
-    for (const l of this.logs()) m.set(l.senderEmail, l.senderName);
-    return [...m.entries()].map(([email, name]) => ({ email, name })).sort((a, b) => a.name.localeCompare(b.name));
+    for (const l of this.logs()) m.set(this.userId(l), this.senderLabel(l));
+    return [...m.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
   });
 
   readonly title = computed(() => {
@@ -65,7 +67,7 @@ export class MetricsComponent implements OnInit, AfterViewInit {
     const origin = this.selectedOrigin();
     const todayKey = this.key(new Date());
     const filtered = this.logs().filter(l =>
-      (user === 'all' || l.senderEmail === user) && (origin === 'all' || l.origin === origin));
+      (user === 'all' || this.userId(l) === user) && (origin === 'all' || l.origin === origin));
 
     return Array.from({ length: 7 }, (_, i) => {
       const date = this.addDays(this.weekStart(), i);
@@ -121,6 +123,9 @@ export class MetricsComponent implements OnInit, AfterViewInit {
   eventTitle(l: TelegramLog): string {
     return l.origin === 'tip' ? (l.tipTitle || 'Tip') : l.message;
   }
+
+  senderLabel(l: TelegramLog): string { return analystLabel(l.senderName); }
+  private userId(l: TelegramLog): string { return handleFromName(l.senderName) ?? l.senderEmail; }
 
   originLabel(o: TelegramLogOrigin): string { return o === 'tip' ? 'Tip' : 'Aviso'; }
   isScheduled(l: TelegramLog): boolean { return new Date(l.sentAt).getTime() > Date.now(); }

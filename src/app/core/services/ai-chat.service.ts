@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, distinctUntilChanged, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AuthService } from './auth.service';
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
@@ -20,7 +21,12 @@ export interface ChatResponse {
 export class AiChatService {
   private chatHistory: ChatMessage[] = [];
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private authService: AuthService) {
+    // Cada usuario empieza con su propio historial.
+    this.authService.currentUser$
+      .pipe(map(user => user?.id ?? ''), distinctUntilChanged())
+      .subscribe(() => this.clearHistory());
+  }
 
   sendMessage(message: string): Observable<ChatResponse> {
     this.chatHistory.push({
@@ -33,7 +39,7 @@ export class AiChatService {
       environment.n8nChatWebhookUrl,
       { 
         message: message,
-        sessionId: 'user-123',
+        sessionId: this.authService.getCurrentUser()?.id ?? 'anonimo',
         history: this.chatHistory,
       }
     );

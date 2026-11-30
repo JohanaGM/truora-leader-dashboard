@@ -7,8 +7,14 @@ export const environment = {
   n8nContadorTipsUrl: 'https://n8n.zapsign.com.br/webhook/contador-tips',
   n8nTareaFinalizadaUrl: 'https://n8n.zapsign.com.br/webhook/tarea-finalizada',
   n8nBuscarTipsUrl: 'https://n8n.zapsign.com.br/webhook/buscar_tips',
+  n8nPromigasListoUrl: 'https://n8n.zapsign.com.br/webhook/promigas-listo',
   supabase: {
     url: 'https://zoyfudgcghnlipujxhgr.supabase.co',
     key: 'sb_publishable_4mvbxmVc62d7TGg2XUwocw_8kIxFfXt'
+  },
+  // Proyecto "Chat AI tips" (tabla calendario_turnos)
+  supabaseTurnos: {
+    url: 'https://qvwhuuftibhjjnyfpzgn.supabase.co',
+    key: 'sb_publishable_LdGXxey_vaqaIwVnxs3NUQ_NsY4LEYe'
   }
 };

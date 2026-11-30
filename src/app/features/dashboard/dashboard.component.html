@@ -35,7 +35,7 @@
           @if (todayActivities().length === 0) {
             <div class="empty-activities">No hay actividades programadas para hoy 📥</div>
           }
-          @for (activity of todayActivities(); track activity.title) {
+          @for (activity of todayActivities(); track activity.id) {
             <div class="activity-item">
               <div class="activity-indicator" [style.background-color]="activity.color"></div>
               <div class="activity-content">
@@ -100,7 +100,7 @@
             <select [value]="tipsAnalyst()" (change)="setTipAnalyst($any($event.target).value)">
               <option value="all">Todos</option>
               <option value="__none__">Sin asignar ({{ unassignedCount() }})</option>
-              @for (a of analystOptions(); track a) { <option [value]="a">{{ analystLabel(a) }} · {{ a }}</option> }
+              @for (a of analystOptions(); track a) { <option [value]="a">{{ a.startsWith('@') ? analystLabel(a) + ' · ' + a : a }}</option> }
             </select>
           </label>
           @if (hasTipFilters()) { <button type="button" class="tips-filter-clear" (click)="clearTipFilters()">Limpiar filtros</button> }

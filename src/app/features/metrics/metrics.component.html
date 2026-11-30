@@ -20,7 +20,7 @@
       <div class="cal-toolbar__filters">
         <select [value]="selectedUser()" (change)="setUser($any($event.target).value)" aria-label="Filtrar por usuario">
           <option value="all">Todos los usuarios</option>
-          @for (u of users(); track u.email) { <option [value]="u.email">{{ u.name }}</option> }
+          @for (u of users(); track u.id) { <option [value]="u.id">{{ u.name }}</option> }
         </select>
         <select [value]="selectedOrigin()" (change)="setOrigin($any($event.target).value)" aria-label="Filtrar por origen">
           <option value="all">Avisos y tips</option>
@@ -119,7 +119,7 @@
 
         <footer class="modal__footer">
           @if (log.recipients.length) { <span><strong>Destinatarios:</strong> {{ log.recipients.join(', ') }}</span> }
-          <span><strong>Enviado por:</strong> {{ log.senderName }}</span>
+          <span><strong>Enviado por:</strong> {{ senderLabel(log) }}</span>
         </footer>
       </article>
     </div>

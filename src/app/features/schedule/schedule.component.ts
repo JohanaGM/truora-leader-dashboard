@@ -4,13 +4,15 @@ import { FormsModule } from '@angular/forms';
 import { EventService, VirtualEvent } from '../../core/services/event.service';
 import { AppEvent, EventPriority, EventStatus, PRIORITY_COLOR } from '../../core/models/event.model';
 import { LeaderScheduleService } from '../../core/services/leader-schedule.service';
+import { PromigasCardComponent } from './promigas-card/promigas-card.component';
+import { ACC_ID_COLOR, ACC_ID_TITLE, isAccIdEventTitle } from '../../core/utils/promigas';
 
 interface CalendarDay { date: Date; isCurrentMonth: boolean; }
 
 @Component({
   selector: 'app-schedule',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PromigasCardComponent],
   templateUrl: './schedule.component.html',
   styleUrl: './schedule.component.scss'
 })
@@ -18,17 +20,10 @@ export class ScheduleComponent implements OnInit {
   private eventService    = inject(EventService);
   private scheduleService = inject(LeaderScheduleService);
 
+  readonly scheduleError = this.scheduleService.loadError;
+
   ngOnInit() {
-    this.scheduleService.loadWeekTasks();
-  }
-
-  private get isAssignedLeader(): boolean {
-    return this.scheduleService.weekTasks().length > 0;
-  }
-
-  private filterTrufaceTips(events: VirtualEvent[]): VirtualEvent[] {
-    if (this.isAssignedLeader) return events;
-    return events.filter(e => e.type !== 'truface' && e.type !== 'tips');
+    this.scheduleService.refresh();
   }
 
   readonly PRIORITY_COLOR = PRIORITY_COLOR;
@@ -75,26 +70,11 @@ export class ScheduleComponent implements OnInit {
   }
 
   getEventsForDay(date: Date): VirtualEvent[] {
-    if (this.isAssignedLeader) {
-      return [
-        ...this.eventService.getScheduledForDate(this.scheduleService.weekTasks(), date),
-        ...this.eventService.getManualForDate(date),
-      ];
-    }
-    return this.filterTrufaceTips(this.eventService.getAllForDate(date));
+    return this.scheduleService.agendaForDate(date);
   }
 
   /** Unified weekly status summary formerly shown in the Tasks view. */
-  weekEvents = computed((): VirtualEvent[] => {
-    this.eventService.events();
-    if (!this.isAssignedLeader) return this.filterTrufaceTips(this.eventService.getEventsForWeek());
-    const { start, end } = this.eventService.getWeekBounds();
-    const events: VirtualEvent[] = [];
-    for (let date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
-      events.push(...this.getEventsForDay(new Date(date)));
-    }
-    return events.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
-  });
+  weekEvents = computed((): VirtualEvent[] => this.scheduleService.agendaForWeek());
 
   pendingCount = computed(() => this.weekEvents().filter(e => e.status === 'pending').length);
   inProgressCount = computed(() => this.weekEvents().filter(e => e.status === 'in-progress').length);
@@ -156,15 +136,11 @@ export class ScheduleComponent implements OnInit {
   }
 
   deleteEvent(id: string) {
-    if (confirm('�Eliminar este evento?')) this.eventService.deleteEvent(id);
+    if (confirm('¿Eliminar este evento?')) this.eventService.deleteEvent(id);
   }
 
   updateEventStatus(ev: VirtualEvent, status: EventStatus) {
-    if (ev.isRecurring) {
-      this.eventService.updateRecurringStatus(ev.type as 'truface' | 'tips', ev.date, status);
-    } else {
-      this.eventService.updateEvent(ev.id, { status });
-    }
+    this.scheduleService.updateStatus(ev, status);
   }
 
   openEditModal(ev: VirtualEvent) {
@@ -191,6 +167,11 @@ export class ScheduleComponent implements OnInit {
     return this.eventService.events()
       .filter(e => e.date > todayStr && e.type === 'manual')
       .sort((a, b) => a.date.localeCompare(b.date))
-      .map(e => ({ ...e, color: PRIORITY_COLOR[e.priority], isRecurring: false } as VirtualEvent));
+      .map(e => ({
+        ...e,
+        title: isAccIdEventTitle(e.title) ? ACC_ID_TITLE : e.title,
+        color: isAccIdEventTitle(e.title) ? ACC_ID_COLOR : PRIORITY_COLOR[e.priority],
+        isRecurring: false
+      } as VirtualEvent));
   });
 }

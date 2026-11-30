@@ -7,6 +7,7 @@ import {
 import { LeaderScheduleTask } from '../models/leader-schedule.model';
 import { HolidayService } from './holiday.service';
 import { SupabaseService } from './supabase.service';
+import { toLocalDateStr } from '../utils/date';
 
 export interface VirtualEvent {
   id: string;
@@ -79,32 +80,53 @@ export class EventService {
     const userId = await this.currentUserId();
     if (!userId) return;
 
-    const { data } = await this.supabase
+    const { data, error } = await this.supabase
       .from('app_events')
       .select('*')
       .eq('leader_id', userId);
 
-    if (data) {
-      const events: AppEvent[] = data.map((r: Record<string, unknown>) => ({
-        id:          r['id'] as string,
-        title:       r['title'] as string,
-        date:        r['date'] as string,
-        startTime:   r['start_time'] as string,
-        endTime:     r['end_time'] as string,
-        type:        r['type']     as AppEvent['type'],
-        status:      r['status']   as EventStatus,
-        priority:    r['priority'] as EventPriority,
-        description: r['description'] as string | undefined ?? undefined,
-      }));
-      this.eventsSignal.set(events);
-      this.saveCache(events);
+    if (error || !data) {
+      console.error('[Eventos] Error al leer app_events:', error);
+      return; // se conserva la copia local
     }
+
+    let events: AppEvent[] = data.map((r: Record<string, unknown>) => ({
+      id:          r['id'] as string,
+      title:       r['title'] as string,
+      date:        r['date'] as string,
+      startTime:   r['start_time'] as string,
+      endTime:     r['end_time'] as string,
+      type:        r['type']     as AppEvent['type'],
+      status:      r['status']   as EventStatus,
+      priority:    r['priority'] as EventPriority,
+      description: r['description'] as string | undefined ?? undefined,
+    }));
+
+    // Primera sincronización: sube los eventos que solo existen en este navegador
+    // para que no se pierdan al reemplazar la copia local.
+    const migratedKey = `truora_events_migrated_${userId}`;
+    if (!localStorage.getItem(migratedKey)) {
+      const remoteIds = new Set(events.map(e => e.id));
+      const onlyLocal = this.eventsSignal().filter(e => !remoteIds.has(e.id));
+      if (onlyLocal.length) {
+        const { error: uploadError } = await this.supabase
+          .from('app_events')
+          .upsert(onlyLocal.map(e => this.toRow(e, userId)));
+        if (uploadError) {
+          console.error('[Eventos] Error al subir los eventos locales:', uploadError);
+          return;
+        }
+        events = [...events, ...onlyLocal];
+      }
+      localStorage.setItem(migratedKey, 'true');
+    }
+
+    this.eventsSignal.set(events);
+    this.saveCache(events);
   }
 
-  private async pushToSupabase(ev: AppEvent): Promise<void> {
-    const userId = await this.currentUserId();
-    if (!userId) return;
-    await this.supabase.from('app_events').upsert({
+  private toRow(ev: AppEvent, userId: string) {
+    return {
       id:          ev.id,
       leader_id:   userId,
       title:       ev.title,
@@ -115,7 +137,22 @@ export class EventService {
       status:      ev.status,
       priority:    ev.priority,
       description: ev.description ?? null,
-    });
+    };
+  }
+
+  private async pushToSupabase(ev: AppEvent): Promise<void> {
+    const userId = await this.currentUserId();
+    if (!userId) return;
+    const { error } = await this.supabase.from('app_events').upsert(this.toRow(ev, userId));
+    if (error) console.error('[Eventos] Error al guardar:', error);
+  }
+
+  private async deleteFromSupabase(id: string): Promise<void> {
+    const userId = await this.currentUserId();
+    if (!userId) return;
+    // La consulta de Supabase solo se envía al usar await.
+    const { error } = await this.supabase.from('app_events').delete().eq('id', id).eq('leader_id', userId);
+    if (error) console.error('[Eventos] Error al eliminar:', error);
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -125,7 +162,7 @@ export class EventService {
   }
 
   toDateStr(d: Date): string {
-    return d.toISOString().split('T')[0];
+    return toLocalDateStr(d);
   }
 
   isHoliday(date: Date): boolean {
@@ -165,7 +202,7 @@ export class EventService {
     const updated = this.eventsSignal().filter(e => e.id !== id);
     this.eventsSignal.set(updated);
     this.saveCache(updated);
-    this.supabase.from('app_events').delete().eq('id', id);
+    void this.deleteFromSupabase(id);
   }
 
   updateRecurringStatus(recurringId: string, date: string, status: EventStatus): void {
@@ -252,10 +289,10 @@ export class EventService {
   /** Convert weekly schedule rows into the same reactive event shape used by the UI. */
   getScheduledForDate(tasks: LeaderScheduleTask[], date: Date): VirtualEvent[] {
     const dateStr = this.toDateStr(date);
-    return tasks
+    const events = tasks
       .filter(task => task.fecha === dateStr)
       .map(task => {
-        const type = task.tarea === 'Generar Tip' || task.tarea === 'Generar TL' ? 'tips' : 'truface';
+        const type = /\b(tip|tips|tl)\b/i.test(task.tarea) ? 'tips' : 'truface';
         const override = this.eventsSignal().find(event => event.id === `${type}_${dateStr}`);
         const startTime = type === 'tips' ? '14:00' : '08:00';
         return {
@@ -271,6 +308,8 @@ export class EventService {
           isRecurring: true,
         } as VirtualEvent;
       });
+    // Una fila repetida en la tabla no debe mostrar la tarea dos veces.
+    return [...new Map(events.map(event => [event.id, event])).values()];
   }
 
   // ── Week helpers ──────────────────────────────────────────────────────────

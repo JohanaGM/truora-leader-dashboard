@@ -59,7 +59,9 @@ export class AnnouncementsComponent {
   get canSend(): boolean {
     return (this.reminder().trim().length > 0 || this.selectedFile() !== null)
       && this.isScheduledAtValid
-      && !this.isSending();
+      && !this.isSending()
+      // El formulario se limpia 2 s después del envío: evita reenviar mientras tanto.
+      && !this.showSuccess();
   }
 
   get minScheduledAt(): string {

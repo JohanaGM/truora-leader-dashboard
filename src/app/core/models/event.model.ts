@@ -1,4 +1,4 @@
-export type EventType = 'truface' | 'tips' | 'manual';
+export type EventType = 'truface' | 'tips' | 'promigas' | 'manual';
 export type EventStatus = 'pending' | 'in-progress' | 'completed';
 export type EventPriority = 'low' | 'medium' | 'high';
 

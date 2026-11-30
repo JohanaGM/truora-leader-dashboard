@@ -1,13 +1,13 @@
 ﻿import { Component, inject, computed, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
-import { EventService, VirtualEvent } from '../../core/services/event.service';
+import { VirtualEvent } from '../../core/services/event.service';
 import { EventStatus } from '../../core/models/event.model';
 import { TipsCounterService } from '../../core/services/tips-counter.service';
 import { LeaderScheduleService } from '../../core/services/leader-schedule.service';
 import { TipService } from '../../core/services/tip.service';
 import { Tip } from '../../core/models';
-import { ANALYSTS, analystLabel, handleFromName } from '../../core/constants/analysts';
+import { ANALYSTS, analystLabel, resolveAnalyst } from '../../core/constants/analysts';
 import { TelegramHistoryService } from '../../core/services/telegram-history.service';
 
 @Component({
@@ -19,7 +19,6 @@ import { TelegramHistoryService } from '../../core/services/telegram-history.ser
 })
 export class DashboardComponent implements OnInit {
   private router = inject(Router);
-  private eventService = inject(EventService);
   private tipsCounter = inject(TipsCounterService);
   private tipService = inject(TipService);
   private telegramHistory = inject(TelegramHistoryService);
@@ -46,6 +45,15 @@ export class DashboardComponent implements OnInit {
   tipsAnalyst = signal('all');
   /** Envíos de tips registrados en el historial (para saber qué analista envió cada tip). */
   private tipSenders = signal<{ title: string; sender: string; sentAt: Date }[]>([]);
+  private readonly sendersByTitle = computed(() => {
+    const index = new Map<string, { title: string; sender: string; sentAt: Date }[]>();
+    for (const s of this.tipSenders()) {
+      const key = this.titleKey(s.title);
+      const list = index.get(key);
+      if (list) list.push(s); else index.set(key, [s]);
+    }
+    return index;
+  });
   /** Asignaciones manuales (id de Drive → mención). */
   private tipAssignments = signal<Record<string, string>>({});
   readonly analysts = ANALYSTS;
@@ -82,40 +90,10 @@ export class DashboardComponent implements OnInit {
     document.querySelector('.tips-modal')?.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  private isAssignedLeader(): boolean {
-    return this.scheduleService.weekTasks().length > 0;
-  }
-
-  private eventsForDate(date: Date): VirtualEvent[] {
-    if (this.isAssignedLeader()) {
-      return [
-        ...this.eventService.getScheduledForDate(this.scheduleService.weekTasks(), date),
-        ...this.eventService.getManualForDate(date),
-      ];
-    }
-    return this.eventService.getAllForDate(date)
-      .filter(event => event.type !== 'truface' && event.type !== 'tips');
-  }
-
-  eventsForWeek = computed((): VirtualEvent[] => {
-    this.eventService.events();
-    if (!this.isAssignedLeader()) {
-      return this.eventService.getEventsForWeek()
-        .filter(event => event.type !== 'truface' && event.type !== 'tips');
-    }
-    const { start, end } = this.eventService.getWeekBounds();
-    const events: VirtualEvent[] = [];
-    for (let date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
-      events.push(...this.eventsForDate(new Date(date)));
-    }
-    return events;
-  });
+  eventsForWeek = computed((): VirtualEvent[] => this.scheduleService.agendaForWeek());
 
   // ---- Computed stats (datos reales) ----
-  statsActivitiesToday = computed(() => {
-    this.eventService.events();
-    return this.eventsForDate(new Date()).length;
-  });
+  statsActivitiesToday = computed(() => this.todayEvents().length);
 
   statsTasksCompleted = computed(() =>
     this.eventsForWeek().filter(e => e.status === 'completed').length
@@ -132,32 +110,15 @@ export class DashboardComponent implements OnInit {
     { key: 'tips',       icon: '💡', label: 'Tips Generados',     value: this.tipsCounter.tipsCount(),    color: '#9BD2F3' },
   ]);
 
-  todayEvents = computed(() => this.eventsForDate(new Date()));
+  todayEvents = computed(() => this.scheduleService.agendaForDate(new Date()));
 
-  todayActivities = computed(() => {
-    this.eventService.events();
-    return this.todayEvents().map(e => ({ id: e.id, title: e.title, time: e.startTime, status: e.status, color: e.color }));
-  });
+  todayActivities = computed(() =>
+    this.todayEvents().map(e => ({ id: e.id, title: e.title, time: e.startTime, status: e.status, color: e.color }))
+  );
 
   updateTodayStatus(eventId: string, status: EventStatus): void {
     const event = this.todayEvents().find(item => item.id === eventId);
-    if (!event) return;
-    if (event.isRecurring) {
-      this.eventService.updateRecurringStatus(event.type as 'truface' | 'tips', event.date, status);
-    } else {
-      this.eventService.updateEvent(event.id, { status });
-    }
-  }
-
-  // ---- Rango semana actual (para el card de cronograma) ----
-  get weekLabel(): string {
-    const { start, end } = this.scheduleService.getWeekRange(new Date());
-    const fmt = (s: string) => {
-      const [y, m, d] = s.split('-');
-      const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-      return `${parseInt(d)} ${months[parseInt(m) - 1]}`;
-    };
-    return `${fmt(start)} – ${fmt(end)}`;
+    if (event) this.scheduleService.updateStatus(event, status);
   }
 
   quickActions = [
@@ -170,7 +131,7 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.tipsCounter.fetchCount().subscribe();
-    this.scheduleService.loadWeekTasks();
+    this.scheduleService.refresh();
     this.tips.set(this.tipService.getTips());
     this.loadLibrary(); // precarga la biblioteca para que abra al instante
   }
@@ -198,14 +159,16 @@ export class DashboardComponent implements OnInit {
   /** Analista del tip: asignación manual, o el que lo envió según el historial de Telegram. */
   analystOf(tip: Tip): string {
     const manual = this.tipAssignments()[tip.id];
-    if (manual) return manual;
-    const key = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-    const title = key(tip.title);
+    if (manual) return resolveAnalyst(manual);
+    const matches = this.sendersByTitle().get(this.titleKey(tip.title)) ?? [];
     const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-    const matches = this.tipSenders().filter(s => key(s.title) === title);
     const byDay = tip.sentAt ? matches.find(s => sameDay(s.sentAt, tip.sentAt!)) : undefined;
     const sender = (byDay ?? matches[0])?.sender ?? '';
-    return sender ? (handleFromName(sender) ?? sender) : '';
+    return sender ? resolveAnalyst(sender) : '';
+  }
+
+  private titleKey(title: string): string {
+    return title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   }
 
   /** Asigna (o quita) el analista de un tip de la biblioteca y lo guarda para todo el equipo. */

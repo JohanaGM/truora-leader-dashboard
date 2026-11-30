@@ -2,6 +2,7 @@
 import { Component, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule, FormArray, FormBuilder, FormGroup, FormControl } from '@angular/forms';
+import { formatReviewDates } from '../../core/utils/review-dates';
 
 interface User {
   id: number;
@@ -47,7 +48,7 @@ export class MessageTemplateComponent {
       key: 'acc',
       label: 'ACC ID',
       icon: '🚀',
-      text: 'Buenas tardes team,\nSe asignó revisión de ACC ID del 13 de marzo para @usuarios, ya se creó la subtarea en Jira, por favor me confirmas cuando quede Done. ✅'
+      text: 'Buenas tardes team,\nSe asignó revisión de ACC ID del @fecha para @usuarios, ya se creó la subtarea en Jira, por favor me confirmas cuando quede Done. ✅'
     },
     {
       key: 'retro',
@@ -97,6 +98,40 @@ export class MessageTemplateComponent {
   activeTemplate = '';
   messageText = '';
 
+  /** Días de la revisión de ACC ID, como "hace cuántos días" (0 = hoy). */
+  readonly reviewDayOptions = [
+    { daysAgo: 2, label: 'Antier' },
+    { daysAgo: 1, label: 'Ayer' },
+    { daysAgo: 0, label: 'Hoy' }
+  ];
+  reviewDays = [0];
+
+  get usesReviewDate(): boolean {
+    return !!this.templates.find(t => t.key === this.activeTemplate)?.text.includes('@fecha');
+  }
+
+  reviewDate(daysAgo: number): Date {
+    const date = new Date();
+    date.setDate(date.getDate() - daysAgo);
+    return date;
+  }
+
+  /** Marca o desmarca un día; siempre queda al menos uno. */
+  toggleReviewDay(daysAgo: number): void {
+    const selected = this.reviewDays.includes(daysAgo)
+      ? this.reviewDays.filter(d => d !== daysAgo)
+      : [...this.reviewDays, daysAgo];
+    if (!selected.length) return;
+    this.reviewDays = selected;
+    this.updateMessage();
+  }
+
+  private fill(text: string): string {
+    return text
+      .replace('@fecha', formatReviewDates(this.reviewDays.map(d => this.reviewDate(d))))
+      .replace('@usuarios', this.selectedUsers.join(', '));
+  }
+
   constructor(private fb: FormBuilder) {
     this.form = this.fb.group({
       users: this.fb.array(this.users.map(() => false)),
@@ -136,8 +171,7 @@ export class MessageTemplateComponent {
   }
 
   get message(): string {
-    const template = this.templates.find(t => t.key === this.activeTemplate)?.text || '';
-    return template.replace('@usuarios', this.selectedUsers.join(', '));
+    return this.fill(this.templates.find(t => t.key === this.activeTemplate)?.text || '');
   }
 
   selectTemplate(key: string) {
@@ -147,12 +181,13 @@ export class MessageTemplateComponent {
       return;
     }
     this.activeTemplate = key;
+    this.reviewDays = [0];
     this.updateMessage();
   }
 
   updateMessage() {
     const template = this.templates.find(t => t.key === this.activeTemplate);
-    this.messageText = template ? template.text.replace('@usuarios', this.selectedUsers.join(', ')) : '';
+    this.messageText = template ? this.fill(template.text) : '';
     this.messageSelected.emit(this.messageText);
   }
 

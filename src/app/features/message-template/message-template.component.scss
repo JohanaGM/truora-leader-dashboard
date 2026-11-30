@@ -81,6 +81,35 @@
   font-size: 1.2em;
 }
 
+.review-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.review-dates__label {
+  font-weight: 500;
+}
+
+.review-day {
+  border: 1.5px solid #cbd5e0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+
+  &.selected {
+    border-color: #4f26ec;
+    background: #4f26ec;
+    color: #ffffff;
+    font-weight: 600;
+  }
+}
+
 .preview {
   width: 100%;
   min-height: 70px;
@@ -179,7 +208,8 @@
 
 // ── Dark Theme ────────────────────────────────────────────────────────────
 :host-context(body.dark-theme) {
-  .select-all {
+  .select-all,
+  .review-dates {
     color: #cbd5e0;
   }
 

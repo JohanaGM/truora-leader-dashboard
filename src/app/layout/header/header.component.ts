@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/services';
 import { EventService, VirtualEvent } from '../../core/services/event.service';
 import { LeaderScheduleService } from '../../core/services/leader-schedule.service';
+import { ACC_ID_TITLE } from '../../core/utils/promigas';
 
 @Component({
   selector: 'app-header',
@@ -20,31 +21,20 @@ export class HeaderComponent implements OnInit {
 
   currentLeader$ = this.authService.currentLeader$;
   currentDate    = new Date();
+  readonly accIdTitle = ACC_ID_TITLE;
 
   // ── Notification popover ────────────────────────────────────────────────
   notifOpen = signal(false);
 
-  /**
-   * Pending tasks for the current week (Mon–Sun), sorted oldest → newest.
-   * Truface/Tips recurring events are hidden when the current user is NOT
-   * the assigned leader for this week (they appear via scheduledTasks instead).
-   */
-  pendingTasks = computed((): VirtualEvent[] => {
-    this.eventService.events(); // track signal for reactivity
-    const isAssignedLeader = this.scheduledTasks().length > 0;
-    return this.eventService
-      .getEventsForWeek()
-      .filter(ev => {
-        if (ev.status !== 'pending') return false;
-        // Ocultar Truface/Tips del EventService si el líder no está asignado esta semana
-        if (!isAssignedLeader && (ev.type === 'truface' || ev.type === 'tips')) return false;
-        return true;
-      })
-      .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
-  });
+  /** Agenda pendiente de la semana (Lun–Dom), de la más antigua a la más nueva. */
+  private weekPending = computed((): VirtualEvent[] =>
+    this.scheduleService.agendaForWeek().filter(ev => ev.status === 'pending'));
 
-  /** Tareas del cronograma de la semana actual del líder logueado */
-  scheduledTasks = computed(() => this.scheduleService.weekTasks());
+  /** Eventos manuales pendientes */
+  pendingTasks = computed(() => this.weekPending().filter(ev => !ev.isRecurring));
+
+  /** Turnos del cronograma pendientes del líder logueado */
+  scheduledTasks = computed(() => this.weekPending().filter(ev => ev.isRecurring));
 
   /** Total badge: tareas de eventos pendientes + tareas de cronograma */
   pendingCount = computed(() =>
@@ -55,12 +45,12 @@ export class HeaderComponent implements OnInit {
   hasUrgent = computed(() => {
     const todayStr = this.eventService.toDateStr(new Date());
     const urgentEvent = this.pendingTasks().some(e => e.date <= todayStr);
-    const urgentSchedule = this.scheduledTasks().some(t => t.fecha === todayStr);
+    const urgentSchedule = this.scheduledTasks().some(t => t.date <= todayStr);
     return urgentEvent || urgentSchedule;
   });
 
   ngOnInit(): void {
-    this.scheduleService.loadWeekTasks();
+    this.scheduleService.refresh();
   }
 
   toggleNotif() { this.notifOpen.update(v => !v); }

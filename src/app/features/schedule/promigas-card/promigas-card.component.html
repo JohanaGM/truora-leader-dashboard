@@ -1,0 +1,36 @@
+@if (tasks().length > 0 || error()) {
+  <section class="promigas" aria-labelledby="promigas-title">
+    <h2 id="promigas-title" class="promigas-title">🔓 {{ title }}</h2>
+    <p class="promigas-subtitle">Cuando termines la revisión, márcala como completada y avisa al grupo.</p>
+
+    @if (error()) {
+      <p class="promigas-error" role="alert">{{ error() }}</p>
+    }
+
+    @for (task of tasks(); track task.key) {
+      <article class="promigas-item">
+        <div class="promigas-info">
+          <strong>{{ task.source === 'aviso' ? 'Asignada el' : 'Evento del' }} {{ task.date }} · {{ task.time }}</strong>
+          <span>{{ task.assignedBy ? 'Por ' + task.assignedBy : 'Creado en el cronograma' }}</span>
+          @if (task.message) { <p>{{ task.message }}</p> }
+        </div>
+        <div class="promigas-actions">
+          <select aria-label="Estado de la revisión" [disabled]="!!task.notifiedAt || sendingKey() === task.key"
+                  (change)="setStatus(task, $any($event.target).value)">
+            <option value="pending" [selected]="task.status === 'pending'">Pendiente</option>
+            <option value="in-progress" [selected]="task.status === 'in-progress'">En Progreso</option>
+            <option value="completed" [selected]="task.status === 'completed'">Completada</option>
+          </select>
+          @if (task.notifiedAt) {
+            <span class="promigas-sent">✓ Enviado al grupo</span>
+          } @else {
+            <button type="button" class="promigas-send" (click)="send(task)"
+                    [disabled]="task.status !== 'completed' || sendingKey() !== null">
+              {{ sendingKey() === task.key ? 'Enviando…' : 'Enviar al grupo' }}
+            </button>
+          }
+        </div>
+      </article>
+    }
+  </section>
+}

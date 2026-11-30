@@ -198,6 +198,12 @@ BEGIN
 END;
 $$;
 
+-- ── 5) Permisos ──
+-- Estas funciones son SECURITY DEFINER (omiten RLS): sin esto, cualquiera con la
+-- clave pública podría llamarlas. El SQL Editor y los triggers siguen funcionando.
+REVOKE EXECUTE ON FUNCTION public._insert_flex(TEXT, JSONB) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.generar_turnos(TEXT, TEXT, TEXT, TEXT, DATE) FROM PUBLIC, anon, authenticated;
+
 -- ------------------------------------------------------------
 -- USO (una línea por líder; devuelve cuántos turnos creó):
 --

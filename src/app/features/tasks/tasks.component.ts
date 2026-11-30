@@ -20,13 +20,13 @@ export class TasksComponent implements OnInit {
   filterPriority = signal<EventPriority | 'all'>('all');
 
   ngOnInit() {
-    this.scheduleService.loadWeekTasks();
+    this.scheduleService.loadTasks();
   }
 
   /** Solo muestra Truface/Tips si el líder está asignado en el cronograma esta semana */
   weekEvents = computed((): VirtualEvent[] => {
     this.eventService.events(); // track
-    const isAssignedLeader = this.scheduleService.weekTasks().length > 0;
+    const isAssignedLeader = this.scheduleService.weekTaskCount() > 0;
     return this.eventService.getEventsForWeek().filter(ev => {
       if (!isAssignedLeader && (ev.type === 'truface' || ev.type === 'tips')) return false;
       return true;
