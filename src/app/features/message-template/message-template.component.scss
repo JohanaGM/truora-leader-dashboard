@@ -92,21 +92,42 @@
   font-weight: 500;
 }
 
-.review-day {
-  border: 1.5px solid #cbd5e0;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  padding: 4px 12px;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
+.review-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
 
-  &.selected {
-    border-color: #4f26ec;
-    background: #4f26ec;
-    color: #ffffff;
-    font-weight: 600;
+  input {
+    border: 1.5px solid #cbd5e0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    padding: 4px 10px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+}
+
+.review-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  background: #4f26ec;
+  color: #ffffff;
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 600;
+
+  button {
+    border: none;
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
   }
 }
 
@@ -211,6 +232,10 @@
   .select-all,
   .review-dates {
     color: #cbd5e0;
+  }
+
+  .review-picker input {
+    color-scheme: dark;
   }
 
   input[type="checkbox"] {

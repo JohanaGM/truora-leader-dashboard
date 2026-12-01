@@ -6,7 +6,7 @@ import { SupabaseService } from './supabase.service';
 import { PromigasService } from './promigas.service';
 import { LeaderScheduleTask } from '../models/leader-schedule.model';
 import { EventStatus } from '../models/event.model';
-import { ACC_ID_COLOR, ACC_ID_TITLE, isAccIdEventTitle } from '../utils/promigas';
+import { ACC_ID_COLOR, ACC_ID_DOWNLOAD_TITLE, ACC_ID_TITLE, isAccIdEventTitle } from '../utils/promigas';
 
 @Injectable({ providedIn: 'root' })
 export class LeaderScheduleService {
@@ -67,8 +67,7 @@ export class LeaderScheduleService {
   /** Turnos del cronograma + asignaciones de ACC ID + eventos manuales de un día. */
   agendaForDate(date: Date): VirtualEvent[] {
     const manual = this.eventService.getManualForDate(date)
-      .filter(e => !this.promigas.isCoveredByNotice(e.date, e.title))
-      .map(e => isAccIdEventTitle(e.title) ? { ...e, title: ACC_ID_TITLE, color: ACC_ID_COLOR } : e);
+      .map(e => isAccIdEventTitle(e.title) ? { ...e, title: ACC_ID_DOWNLOAD_TITLE, color: ACC_ID_COLOR } : e);
     return [
       ...this.eventService.getScheduledForDate(this.tasks(), date),
       ...this.assignedAccIdForDate(this.eventService.toDateStr(date)),
@@ -89,7 +88,7 @@ export class LeaderScheduleService {
 
   private assignedAccIdForDate(date: string): VirtualEvent[] {
     return this.promigas.tasks()
-      .filter(task => task.source === 'aviso' && task.date === date)
+      .filter(task => task.date === date)
       .map(task => ({
         id: `promigas_${task.key}`,
         title: ACC_ID_TITLE,

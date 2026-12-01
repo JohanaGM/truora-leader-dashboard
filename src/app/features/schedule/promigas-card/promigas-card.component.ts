@@ -6,8 +6,6 @@ import { ACC_ID_TITLE } from '../../../core/utils/promigas';
 
 /** Días que una tarea ya avisada sigue visible en la lista. */
 const SENT_VISIBLE_DAYS = 7;
-/** Antigüedad máxima de los eventos creados a mano que se listan. */
-const EVENT_VISIBLE_DAYS = 90;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -28,9 +26,8 @@ export class PromigasCardComponent {
   readonly tasks = computed(() => {
     const now = Date.now();
     const today = toLocalDateStr(new Date(now));
-    const oldest = toLocalDateStr(new Date(now - EVENT_VISIBLE_DAYS * DAY_MS));
     return this.promigas.tasks().filter(task => {
-      if (task.date > today || (task.source === 'evento' && task.date < oldest)) return false;
+      if (task.date > today) return false;
       return !task.notifiedAt || now - new Date(task.notifiedAt).getTime() < SENT_VISIBLE_DAYS * DAY_MS;
     });
   });

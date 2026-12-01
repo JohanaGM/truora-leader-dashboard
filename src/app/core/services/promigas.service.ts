@@ -3,25 +3,24 @@ import { HttpClient } from '@angular/common/http';
 import { distinctUntilChanged, firstValueFrom, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { analystLabel, handleFromName } from '../constants/analysts';
-import { AppEvent, EventStatus } from '../models/event.model';
+import { EventStatus } from '../models/event.model';
 import { toLocalDateStr } from '../utils/date';
-import { accIdAssignees, isAccIdEventTitle } from '../utils/promigas';
+import { accIdAssignees, reviewDatesIn } from '../utils/promigas';
+import { formatReviewDates } from '../utils/review-dates';
 import { AuthService } from './auth.service';
-import { EventService } from './event.service';
 import { SupabaseService } from './supabase.service';
 
 /** Meses hacia atrás en los que se buscan asignaciones. */
 const HISTORY_MONTHS = 3;
 
-/** Una tarea "Descarga y asignación de ACC ID", venga de un aviso o de un evento creado a mano. */
+/** Una "Revisión de ACC ID" asignada en un aviso. */
 export interface AccIdTask {
-  key: string;                // id del aviso en telegram_history, o id del evento
-  source: 'aviso' | 'evento';
-  date: string;               // YYYY-MM-DD (hora local)
+  key: string;                // id del aviso en telegram_history
+  date: string;              // YYYY-MM-DD (hora local)
   time: string;               // HH:mm
   analyst: string;            // mención del analista (o su correo si no se reconoce)
   analystName: string;
-  assignedBy: string | null;  // solo en las que vienen de un aviso
+  assignedBy: string;
   message: string;
   status: EventStatus;
   notifiedAt: string | null;
@@ -50,7 +49,6 @@ interface Progress {
 export class PromigasService {
   private supabaseService = inject(SupabaseService);
   private authService = inject(AuthService);
-  private eventService = inject(EventService);
   private http = inject(HttpClient);
 
   readonly error = signal<string | null>(null);
@@ -60,56 +58,25 @@ export class PromigasService {
   private readonly progress = signal(new Map<string, Progress>());
   private lastRequest = 0;
 
-  /** Tareas de los avisos y de los eventos del cronograma, sin repetir las del mismo día. */
+  /** Revisiones asignadas en los avisos, de la más reciente a la más antigua. */
   readonly tasks = computed((): AccIdTask[] => {
     const owner = this.owner();
     if (!owner) return [];
     const progress = this.progress();
-    const manual = this.eventService.events()
-      .filter(e => e.type === 'manual' && isAccIdEventTitle(e.title));
 
-    const fromNotices = this.assignments().map((a): AccIdTask => {
-      // Si ese día también se creó el evento a mano, es la misma tarea.
-      const sameDay = manual.find(e => e.date === a.date);
-      const saved = progress.get(a.key);
-      return {
-        ...a,
-        source: 'aviso',
-        analyst: owner.analyst,
-        analystName: owner.name,
-        status: saved?.status ?? sameDay?.status ?? 'pending',
-        notifiedAt: saved?.notifiedAt ?? (sameDay ? progress.get(sameDay.id)?.notifiedAt : null) ?? null
-      };
-    });
-
-    const noticeDates = new Set(fromNotices.map(t => t.date));
-    const fromEvents = manual
-      .filter(e => !noticeDates.has(e.date))
-      .map((e: AppEvent): AccIdTask => ({
-        key: e.id,
-        source: 'evento',
-        date: e.date,
-        time: e.startTime,
-        analyst: owner.analyst,
-        analystName: owner.name,
-        assignedBy: null,
-        message: e.description ?? '',
-        status: e.status,
-        notifiedAt: progress.get(e.id)?.notifiedAt ?? null
-      }));
-
-    return [...fromNotices, ...fromEvents].sort((a, b) => b.date.localeCompare(a.date));
+    return this.assignments().map((a): AccIdTask => ({
+      ...a,
+      analyst: owner.analyst,
+      analystName: owner.name,
+      status: progress.get(a.key)?.status ?? 'pending',
+      notifiedAt: progress.get(a.key)?.notifiedAt ?? null
+    }));
   });
 
   constructor() {
     this.authService.currentLeader$
       .pipe(map(leader => leader?.email ?? ''), distinctUntilChanged())
       .subscribe(() => void this.load());
-  }
-
-  /** Un evento manual de ACC ID queda cubierto por el aviso del mismo día. */
-  isCoveredByNotice(eventDate: string, title: string): boolean {
-    return isAccIdEventTitle(title) && this.assignments().some(a => a.date === eventDate);
   }
 
   async load(): Promise<void> {
@@ -178,10 +145,6 @@ export class PromigasService {
     const task = this.tasks().find(t => t.key === key);
     if (!task) return;
 
-    if (task.source === 'evento') {
-      this.eventService.updateEvent(key, { status });
-      return;
-    }
     const previous = this.progress().get(key);
     this.setProgress(key, { status, notifiedAt: task.notifiedAt });
     if (!(await this.save(task, { status }))) {
@@ -209,10 +172,17 @@ export class PromigasService {
     }
 
     const leaderHandle = leader.id_telegram?.trim() || leader.lider;
+    // Si el aviso no trae la fecha de la data, se indica la fecha en que se envió.
+    const [year, month, day] = task.date.split('-').map(Number);
+    const dates = reviewDatesIn(task.message);
+    const detail = dates
+      ? `del ${dates}`
+      : `asignada el ${formatReviewDates([new Date(year, month - 1, day)])}`;
+
     return {
       leaderName: leader.lider,
       leaderHandle,
-      text: `${leaderHandle}, ya quedó la revisión de la data de ACC ID ✅\n` +
+      text: `${leaderHandle}, te confirmo la revisión de la data de ACC ID ${detail} ✅\n` +
         `Revisión realizada por: ${task.analystName}.`
     };
   }

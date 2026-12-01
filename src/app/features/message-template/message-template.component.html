@@ -41,17 +41,19 @@
     </div>
 
     <div class="review-dates" *ngIf="usesReviewDate" role="group" aria-label="Fecha de la revisión">
-      <span class="review-dates__label">📆 Fecha de la revisión (puedes marcar varias):</span>
-      <button
-        type="button"
-        class="review-day"
-        *ngFor="let option of reviewDayOptions"
-        [class.selected]="reviewDays.includes(option.daysAgo)"
-        [attr.aria-pressed]="reviewDays.includes(option.daysAgo)"
-        (click)="toggleReviewDay(option.daysAgo)"
-      >
-        {{ option.label }} · {{ reviewDate(option.daysAgo) | date:'d/MM' }}
-      </button>
+      <label class="review-picker">
+        <span class="review-dates__label">📆 Fecha de la revisión:</span>
+        <input #datePicker type="date" [min]="minDate" [max]="today" (change)="addReviewDate(datePicker)" />
+      </label>
+      <span class="review-day" *ngFor="let daysAgo of reviewDays">
+        {{ reviewDate(daysAgo) | date:'d/MM' }}
+        <button
+          type="button"
+          *ngIf="reviewDays.length > 1"
+          [attr.aria-label]="'Quitar ' + (reviewDate(daysAgo) | date:'d/MM')"
+          (click)="removeReviewDay(daysAgo)"
+        >×</button>
+      </span>
     </div>
   </div>
 </div>

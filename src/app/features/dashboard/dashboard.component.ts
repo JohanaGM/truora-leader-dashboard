@@ -107,7 +107,7 @@ export class DashboardComponent implements OnInit {
     { key: 'activities', icon: '📅', label: 'Actividades Hoy',    value: this.statsActivitiesToday(),      color: '#9BD2F3' },
     { key: 'completed',  icon: '✅', label: 'Tareas Completadas', value: this.statsTasksCompleted(),       color: '#9BD2F3' },
     { key: 'pending',    icon: '⏰', label: 'Tareas Pendientes',  value: this.statsTasksPending(),         color: '#9BD2F3' },
-    { key: 'tips',       icon: '💡', label: 'Tips Generados',     value: this.tipsCounter.tipsCount(),    color: '#9BD2F3' },
+    { key: 'tips',       icon: '💡', label: 'Tips Generados',     value: this.tipsCounter.tipsCount() ?? '…', color: '#9BD2F3' },
   ]);
 
   todayEvents = computed(() => this.scheduleService.agendaForDate(new Date()));
@@ -130,7 +130,6 @@ export class DashboardComponent implements OnInit {
   ];
 
   ngOnInit(): void {
-    this.tipsCounter.fetchCount().subscribe();
     this.scheduleService.refresh();
     this.tips.set(this.tipService.getTips());
     this.loadLibrary(); // precarga la biblioteca para que abra al instante
@@ -205,7 +204,7 @@ export class DashboardComponent implements OnInit {
     // 1) Pinta al instante lo último guardado en el navegador
     if (!this.allDriveTips()) {
       const cached = this.tipService.readDriveCache();
-      if (cached) this.allDriveTips.set(this.normalizeTips(cached));
+      if (cached) this.setLibrary(cached);
     }
     if (this.allDriveTips()) this.applyTipsFilter();
     else this.isSearchingTips.set(true);
@@ -215,7 +214,7 @@ export class DashboardComponent implements OnInit {
     this.tipService.buscarTips('').subscribe({
       next: (results) => {
         this.tipService.writeDriveCache(results);
-        this.allDriveTips.set(this.normalizeTips(results));
+        this.setLibrary(results);
         this.applyTipsFilter();
         this.isSearchingTips.set(false);
       },
@@ -232,6 +231,13 @@ export class DashboardComponent implements OnInit {
     // 3) Analistas (historial de envíos y asignaciones manuales)
     this.telegramHistory.listTipSenders().then(s => { this.tipSenders.set(s); this.applyTipsFilter(); });
     this.telegramHistory.listTipAnalysts().then(a => { this.tipAssignments.set(a); this.applyTipsFilter(); });
+  }
+
+  /** Guarda la biblioteca y actualiza con ella el contador de la tarjeta. */
+  private setLibrary(response: unknown): void {
+    const tips = this.normalizeTips(response);
+    this.allDriveTips.set(tips);
+    this.tipsCounter.set(tips.length);
   }
 
   /** Fecha de envío: del nombre del archivo (..._2026-10-09_101115.png) o, si no, del campo de Drive. */

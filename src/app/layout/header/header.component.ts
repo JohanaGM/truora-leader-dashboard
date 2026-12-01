@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/services';
 import { EventService, VirtualEvent } from '../../core/services/event.service';
 import { LeaderScheduleService } from '../../core/services/leader-schedule.service';
-import { ACC_ID_TITLE } from '../../core/utils/promigas';
+import { ACC_ID_DOWNLOAD_TITLE } from '../../core/utils/promigas';
 
 @Component({
   selector: 'app-header',
@@ -21,7 +21,7 @@ export class HeaderComponent implements OnInit {
 
   currentLeader$ = this.authService.currentLeader$;
   currentDate    = new Date();
-  readonly accIdTitle = ACC_ID_TITLE;
+  readonly accIdTitle = ACC_ID_DOWNLOAD_TITLE;
 
   // ── Notification popover ────────────────────────────────────────────────
   notifOpen = signal(false);

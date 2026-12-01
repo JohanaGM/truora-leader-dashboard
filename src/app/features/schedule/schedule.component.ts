@@ -5,7 +5,7 @@ import { EventService, VirtualEvent } from '../../core/services/event.service';
 import { AppEvent, EventPriority, EventStatus, PRIORITY_COLOR } from '../../core/models/event.model';
 import { LeaderScheduleService } from '../../core/services/leader-schedule.service';
 import { PromigasCardComponent } from './promigas-card/promigas-card.component';
-import { ACC_ID_COLOR, ACC_ID_TITLE, isAccIdEventTitle } from '../../core/utils/promigas';
+import { ACC_ID_COLOR, ACC_ID_DOWNLOAD_TITLE, isAccIdEventTitle } from '../../core/utils/promigas';
 
 interface CalendarDay { date: Date; isCurrentMonth: boolean; }
 
@@ -169,7 +169,7 @@ export class ScheduleComponent implements OnInit {
       .sort((a, b) => a.date.localeCompare(b.date))
       .map(e => ({
         ...e,
-        title: isAccIdEventTitle(e.title) ? ACC_ID_TITLE : e.title,
+        title: isAccIdEventTitle(e.title) ? ACC_ID_DOWNLOAD_TITLE : e.title,
         color: isAccIdEventTitle(e.title) ? ACC_ID_COLOR : PRIORITY_COLOR[e.priority],
         isRecurring: false
       } as VirtualEvent));

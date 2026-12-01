@@ -6,7 +6,6 @@ export const environment = {
   n8nChatWebhookUrlTest: 'https://n8n.zapsign.com.br/webhook-test/chat-ia-tips',
   n8nTelegramWebhookUrl: 'https://n8n.zapsign.com.br/webhook/truface-upload',
   n8nLensWebhookUrl: 'https://n8n.zapsign.com.br/webhook-test/desbloqueo-acc-id',
-  n8nContadorTipsUrl: 'https://n8n.zapsign.com.br/webhook/contador-tips',
   n8nTareaFinalizadaUrl: 'https://n8n.zapsign.com.br/webhook-test/tarea-finalizada',
   n8nBuscarTipsUrl: 'https://n8n.zapsign.com.br/webhook/buscar_tips',
   n8nPromigasListoUrl: 'https://n8n.zapsign.com.br/webhook/promigas-listo',

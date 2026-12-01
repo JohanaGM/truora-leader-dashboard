@@ -1,5 +1,5 @@
 -- ============================================================
--- TABLA: promigas_tareas  (avance de cada "Descarga y asignación de ACC ID")
+-- TABLA: promigas_tareas  (avance de cada "Revisión de ACC ID")
 -- Ejecutar en Supabase → SQL Editor, en el proyecto del DASHBOARD.
 -- Se puede ejecutar más de una vez sin perder datos.
 -- La asignación sale del historial de avisos o de un evento del cronograma;

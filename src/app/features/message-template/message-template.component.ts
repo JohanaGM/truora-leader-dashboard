@@ -3,6 +3,7 @@ import { Component, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule, FormArray, FormBuilder, FormGroup, FormControl } from '@angular/forms';
 import { formatReviewDates } from '../../core/utils/review-dates';
+import { toLocalDateStr } from '../../core/utils/date';
 
 interface User {
   id: number;
@@ -99,12 +100,24 @@ export class MessageTemplateComponent {
   messageText = '';
 
   /** Días de la revisión de ACC ID, como "hace cuántos días" (0 = hoy). */
-  readonly reviewDayOptions = [
-    { daysAgo: 2, label: 'Antier' },
-    { daysAgo: 1, label: 'Ayer' },
-    { daysAgo: 0, label: 'Hoy' }
-  ];
   reviewDays = [0];
+  /** false mientras la fecha sea la de hoy puesta por defecto. */
+  private datePicked = false;
+  readonly today = toLocalDateStr(new Date());
+  readonly minDate = `${new Date().getFullYear() - 1}-01-01`;
+
+  /** Agrega la fecha elegida en el calendario; la primera reemplaza a la de hoy. */
+  addReviewDate(input: HTMLInputElement): void {
+    const value = input.value; // YYYY-MM-DD
+    // Al escribir el año a mano llegan valores incompletos: se espera a que esté completo.
+    if (!value || value < this.minDate || value > this.today) return;
+    input.value = '';
+    const daysAgo = Math.round((Date.parse(this.today) - Date.parse(value)) / (24 * 60 * 60 * 1000));
+    const selected = this.datePicked ? [...this.reviewDays, daysAgo] : [daysAgo];
+    this.reviewDays = [...new Set(selected)].sort((a, b) => b - a);
+    this.datePicked = true;
+    this.updateMessage();
+  }
 
   get usesReviewDate(): boolean {
     return !!this.templates.find(t => t.key === this.activeTemplate)?.text.includes('@fecha');
@@ -116,13 +129,10 @@ export class MessageTemplateComponent {
     return date;
   }
 
-  /** Marca o desmarca un día; siempre queda al menos uno. */
-  toggleReviewDay(daysAgo: number): void {
-    const selected = this.reviewDays.includes(daysAgo)
-      ? this.reviewDays.filter(d => d !== daysAgo)
-      : [...this.reviewDays, daysAgo];
-    if (!selected.length) return;
-    this.reviewDays = selected;
+  /** Quita una fecha; siempre queda al menos una. */
+  removeReviewDay(daysAgo: number): void {
+    if (this.reviewDays.length < 2) return;
+    this.reviewDays = this.reviewDays.filter(d => d !== daysAgo);
     this.updateMessage();
   }
 
@@ -182,6 +192,7 @@ export class MessageTemplateComponent {
     }
     this.activeTemplate = key;
     this.reviewDays = [0];
+    this.datePicked = false;
     this.updateMessage();
   }
 
